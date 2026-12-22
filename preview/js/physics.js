@@ -110,6 +110,23 @@
       this.dt = 1 / (60 * this.substeps);
 
       this.onImpact = null;      // fn(a, b, impactSpeed) — set by main.js
+      this.onCollide = null;     // fn(a, b, impactSpeed) — reaction hook (merge/split)
+
+      this.rings = [];           // ripple sonar rings: {x, y, r0, r1, t, dur}
+      this.ops = [];             // deferred reaction mutations, flushed at end of substep
+    }
+
+    enqueue(fn) {
+      this.ops.push(fn);
+    }
+
+    // Empty the stage (clear/reset button). Leaves bounds intact.
+    reset() {
+      this.bodies.length = 0;
+      this.bursts.length = 0;
+      this.rings.length = 0;
+      this.ops.length = 0;
+      this.shake = 0;
     }
 
     addBody(body) {
@@ -159,7 +176,12 @@
       this.time += dt;
       const bodies = this.bodies;
 
-      // 1) behaviours + forces
+      // 1a) reset per-body force accumulators + clocks. Done in its own pass,
+      //     BEFORE any behaviour runs, so a cross-body reaction that pushes
+      //     acceleration onto ANOTHER body (attract/shove/conjunction/capture/
+      //     quote) isn't wiped by that target's own `ax = 0` reset. In the old
+      //     single-loop form, a reaction force on a body later in `bodies[]` was
+      //     clobbered before it could ever be integrated.
       for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i];
         if (b.sleeping) continue;
@@ -167,6 +189,14 @@
         b.ax = 0;
         b.ay = 0;
         b.ay += this.gravity * b.gravityScale;
+      }
+
+      // 1b) behaviours + forces. `b.supported` is still the previous substep's
+      //     collision result here (deliberately), so the exclaim can read
+      //     "supported" to detonate on landing; it's cleared just below.
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i];
+        if (b.sleeping) continue;
         const fns = b.behaviours;
         for (let k = 0; k < fns.length; k++) fns[k](b, dt, this.time, this);
         b.supported = false;
@@ -187,6 +217,17 @@
 
       // 4) sleep
       this.updateSleep();
+
+      // 5) deferred reaction mutations (split / merge / spawn copies) — applied
+      //    outside the behaviour and collision loops so they never shift indices
+      //    mid-iteration. A reaction bug must never freeze the animation loop.
+      if (this.ops.length) {
+        const ops = this.ops;
+        this.ops = [];
+        for (let i = 0; i < ops.length; i++) {
+          try { ops[i](); } catch (e) {}
+        }
+      }
     }
 
     integrate(b, dt) {
@@ -278,6 +319,7 @@
           awake.applyVelocityChange(nx * dv * sign, ny * dv * sign, dt);
         }
         this.emitImpact(a, b, impact);
+        if (this.onCollide) this.onCollide(a, b, impact);
       }
 
       // mark support: the body on top is supported by the one below
@@ -359,6 +401,146 @@
       if (!this.onImpact) return;
       if (impact < this.impactPopThreshold) return;
       this.onImpact(a, b, impact);
+    }
+
+    // ---- cross-body helpers (reaction support) -------------------------
+    //
+    // These queries are engine-internal: glyphs.js uses them to read the world
+    // for the reactions (attract/ripple/shove/conjunction/capture/echo/launch/
+    // chain/quote) and to mutate it (split/merge/spawn-copy). Bodies marked
+    // `retired` (queued for removal) are skipped so a reaction can't act on a
+    // body that is about to disappear.
+
+    _excluded(opts) {
+      const out = new Set();
+      if (!opts || !opts.exclude) return out;
+      if (Array.isArray(opts.exclude)) for (let i = 0; i < opts.exclude.length; i++) out.add(opts.exclude[i]);
+      else out.add(opts.exclude);
+      return out;
+    }
+    _kindExcluded(opts) {
+      const out = new Set();
+      if (!opts || !opts.excludeKinds) return out;
+      if (Array.isArray(opts.excludeKinds)) for (let i = 0; i < opts.excludeKinds.length; i++) out.add(opts.excludeKinds[i]);
+      else out.add(opts.excludeKinds);
+      return out;
+    }
+    _passes(b, ex, kex) {
+      if (b.retired) return false;
+      if (ex.has(b)) return false;
+      if (kex.has(b.kind)) return false;
+      return true;
+    }
+
+    // Bodies whose centre is within `radius` of (x, y), sorted nearest-first.
+    bodiesWithinRadius(x, y, radius, opts) {
+      const ex = this._excluded(opts);
+      const kex = this._kindExcluded(opts);
+      const r2 = radius * radius;
+      const out = [];
+      for (let i = 0; i < this.bodies.length; i++) {
+        const b = this.bodies[i];
+        if (!this._passes(b, ex, kex)) continue;
+        const dx = b.x - x, dy = b.y - y;
+        if (dx * dx + dy * dy <= r2) out.push(b);
+      }
+      out.sort(function (p, q) {
+        const dp = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
+        const dq = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y);
+        return dp - dq;
+      });
+      return out;
+    }
+
+    // Bodies whose centre lies within `radius` of the segment (x1,y1)-(x2,y2)
+    // (a capsule) — i.e. "between" two points, used by capture/quote.
+    bodiesWithinSpan(x1, y1, x2, y2, radius, opts) {
+      const ex = this._excluded(opts);
+      const kex = this._kindExcluded(opts);
+      const abx = x2 - x1, aby = y2 - y1;
+      const lenSq = abx * abx + aby * aby;
+      const r2 = radius * radius;
+      const out = [];
+      for (let i = 0; i < this.bodies.length; i++) {
+        const b = this.bodies[i];
+        if (!this._passes(b, ex, kex)) continue;
+        let t = 0;
+        if (lenSq > 0) t = clamp(((b.x - x1) * abx + (b.y - y1) * aby) / lenSq, 0, 1);
+        const cx = x1 + abx * t, cy = y1 + aby * t;
+        const dx = b.x - cx, dy = b.y - cy;
+        if (dx * dx + dy * dy <= r2) out.push(b);
+      }
+      return out;
+    }
+
+    // Nearest body to (x, y). opts: { exclude, excludeKinds, maxDist }.
+    nearestBody(x, y, opts) {
+      const ex = this._excluded(opts);
+      const kex = this._kindExcluded(opts);
+      const maxDist = opts && opts.maxDist != null ? opts.maxDist : Infinity;
+      let best = null, bestD = maxDist * maxDist;
+      for (let i = 0; i < this.bodies.length; i++) {
+        const b = this.bodies[i];
+        if (!this._passes(b, ex, kex)) continue;
+        const dx = b.x - x, dy = b.y - y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD) { bestD = d2; best = b; }
+      }
+      return best;
+    }
+
+    // Split `body` into two half-mass halves at (x, y), flying apart along the
+    // tangent of the strike normal (nx, ny). Removes the original. Returns the
+    // two new bodies (or null). Halves keep the look but carry no behaviours.
+    splitBody(body, x, y, nx, ny, impulse) {
+      if (!body) return null;
+      const tx = -ny, ty = nx;                 // tangent — perpendicular to strike normal
+      const off = body.radius * 0.45;
+      const base = {
+        mass: body.mass * 0.5,
+        radius: Math.max(2, body.radius * 0.8),
+        kind: body.kind, char: body.char, color: body.color,
+        restitution: body.restitution, friction: body.friction,
+      };
+      this.removeBody(body);
+      body.retired = true;
+      const h1 = new Body(x + tx * off, y + ty * off, base);
+      const h2 = new Body(x - tx * off, y - ty * off, base);
+      const k = this.dt || (1 / 60);
+      h1.applyVelocityChange( tx * impulse + nx * impulse * 0.25,  ty * impulse + ny * impulse * 0.25, k);
+      h2.applyVelocityChange(-tx * impulse + nx * impulse * 0.25, -ty * impulse + ny * impulse * 0.25, k);
+      this.addBody(h1);
+      this.addBody(h2);
+      return [h1, h2];
+    }
+
+    // Merge two bodies into one at their midpoint. Removes a & b. Returns the
+    // new body (or null).
+    mergeBodies(a, b, opts) {
+      if (!a || !b) return null;
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      this.removeBody(a); a.retired = true;
+      this.removeBody(b); b.retired = true;
+      const merged = new Body(mx, my, {
+        mass: opts.mass, radius: opts.radius,
+        kind: opts.kind || a.kind, char: opts.char || a.char, color: opts.color || a.color,
+      });
+      this.addBody(merged);
+      return merged;
+    }
+
+    // Spawn a copy of `body` (same look, no behaviours) at (x, y) with velocity
+    // (vx, vy). Returns the copy.
+    spawnCopy(body, x, y, vx, vy) {
+      if (!body) return null;
+      const copy = new Body(x, y, {
+        mass: body.mass, radius: body.radius,
+        kind: body.kind, char: body.char, color: body.color,
+        restitution: body.restitution, friction: body.friction,
+      });
+      if (vx || vy) copy.applyVelocityChange(vx, vy, this.dt || (1 / 60));
+      this.addBody(copy);
+      return copy;
     }
 
     updateSleep() {
