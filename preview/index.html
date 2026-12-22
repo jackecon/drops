@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d0c10" />
+  <meta name="description" content="Type two things you can't decide between. The coin reads your hesitation." />
+  <title>The Coin That Knows</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="stage">
+    <header class="masthead">
+      <h1 class="wordmark">The Coin That Knows</h1>
+      <button class="hint" id="hint" type="button" aria-label="How does it know?" aria-expanded="false">?</button>
+    </header>
+
+    <p class="tagline">Two things you can't decide between.</p>
+
+    <form class="fields" id="form" autocomplete="off" spellcheck="false" novalidate>
+      <label class="field">
+        <span class="field__label">Option A</span>
+        <input class="field__input" id="inputA" type="text" placeholder="stay" maxlength="60" autocomplete="off" />
+      </label>
+      <span class="fields__or" aria-hidden="true">or</span>
+      <label class="field">
+        <span class="field__label">Option B</span>
+        <input class="field__input" id="inputB" type="text" placeholder="leave" maxlength="60" autocomplete="off" />
+      </label>
+    </form>
+
+    <div class="arena">
+      <div class="coin" id="coin" aria-hidden="true">
+        <div class="coin__face coin__face--a"><span class="coin__mark">A</span></div>
+        <div class="coin__face coin__face--b"><span class="coin__mark">B</span></div>
+        <div class="coin__rim" aria-hidden="true"></div>
+      </div>
+      <div class="coin__shadow" aria-hidden="true"></div>
+    </div>
+
+    <button class="flip" id="flip" type="button" disabled aria-label="Flip the coin">Flip</button>
+
+    <div class="reading" aria-live="polite">
+      <p class="reveal" id="reveal" role="status"></p>
+      <button class="note" id="note" type="button" hidden>Read from your typing rhythm — not your mind.</button>
+    </div>
+  </main>
+
+  <div class="flash" id="flash" aria-hidden="true"></div>
+
+  <div class="pop" id="pop" hidden>
+    <div class="pop__card" role="dialog" aria-modal="true" aria-labelledby="popTitle">
+      <button class="pop__close" id="popClose" type="button" aria-label="Close">&times;</button>
+      <h2 class="pop__title" id="popTitle">It's a cold read.</h2>
+      <p class="pop__body">No magic, no mind-reading. It watches how you type each option — the gaps between your keys, where you slow down — and leans on the words you chose. Your hesitation gives you away.</p>
+    </div>
+  </div>
+
+  <script src="readings.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
