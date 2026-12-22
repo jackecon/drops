@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Punctuation Physics</title>
+  <meta name="description" content="Your punctuation is alive. Type a sentence and watch full stops sink, commas coil, question marks wobble, and exclamation marks detonate." />
+  <meta property="og:title" content="Punctuation Physics" />
+  <meta property="og:description" content="Your punctuation is alive. Type a sentence and watch it collapse under its own excitement." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Punctuation Physics" />
+  <meta name="twitter:description" content="Your punctuation is alive. Type a sentence and watch it collapse under its own excitement." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312151a'/%3E%3Crect x='13.5' y='5' width='5' height='15' rx='2.5' fill='%23ff4757'/%3E%3Ccircle cx='16' cy='25' r='2.8' fill='%23ff4757'/%3E%3C/svg%3E" />
+
+  <!-- feel-designer owns style.css (their layer). It 404s harmlessly until they ship it. -->
+  <link rel="stylesheet" href="style.css" />
+
+  <style>
+    /* base shell — feel-designer may override all of this in style.css */
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #12151a;
+      overscroll-behavior: none;
+    }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      touch-action: manipulation;
+    }
+    #stage {
+      display: block;
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+    }
+    #hint {
+      position: fixed;
+      left: 50%;
+      top: 16px;
+      transform: translateX(-50%);
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 15px;
+      letter-spacing: 0.02em;
+      pointer-events: none;
+      transition: opacity 0.6s ease;
+      white-space: nowrap;
+    }
+    #hint.gone { opacity: 0; }
+    /* sound toggle — quiet, tasteful, sits opposite the hint */
+    #mute {
+      position: fixed;
+      top: calc(12px + env(safe-area-inset-top, 0px));
+      right: calc(12px + env(safe-area-inset-right, 0px));
+      z-index: 3;
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.55);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    #mute:hover { background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.85); }
+    #mute svg { width: 18px; height: 18px; }
+    #mute .ico-off { display: none; }
+    #mute.muted .ico-on { display: none; }
+    #mute.muted .ico-off { display: block; }
+    #input {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      overflow: hidden;
+      font-size: 16px;            /* >= 16px avoids iOS auto-zoom on focus */
+      caret-color: transparent;
+      -webkit-user-select: text;
+      user-select: text;
+      white-space: pre;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <div id="hint">type something — your punctuation has opinions</div>
+  <div id="input" contenteditable="true" spellcheck="false" autocapitalize="off"
+       autocomplete="off" autocorrect="off" inputmode="text"></div>
+
+  <button id="mute" aria-label="Sound on" title="Mute sound">
+    <svg class="ico-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/>
+      <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+      <path d="M18.5 5.5a9.5 9.5 0 0 1 0 13"/>
+    </svg>
+    <svg class="ico-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/>
+      <line x1="16" y1="9.5" x2="22" y2="14.5"/>
+      <line x1="22" y1="9.5" x2="16" y2="14.5"/>
+    </svg>
+  </button>
+
+  <script src="js/feel.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/glyphs.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

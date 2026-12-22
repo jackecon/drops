@@ -1,0 +1,108 @@
+/*
+ * Punctuation Physics — visual language (feel-designer).
+ *
+ * A dark-slate stage, muted letters, and one vivid jewel-tone per punctuation
+ * mark. The canvas paints the scene; this layer sets the chrome: a soft
+ * vignette, a refined instruction line, and the typographic finish.
+ * Colours mirror window.FEEL.glyphs[*].color in js/feel.js.
+ */
+
+:root {
+  --bg: #12151a;
+  --hint: rgba(255, 255, 255, 0.55);
+  --caret: rgba(255, 255, 255, 0.65);
+  /* accent palette — keep in sync with FEEL.glyphs colours */
+  --period: #4b5fd8;
+  --comma: #d9771f;
+  --exclaim: #e93a48;
+  --question: #9a4cd8;
+  --ellipsis: #39b585;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  touch-action: manipulation;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* the scene: canvas fills the viewport */
+#stage {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  touch-action: none;
+  cursor: default;
+}
+
+/* a faint vignette over the scene, under the hint */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 85% at 50% 36%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.28) 100%);
+}
+
+/* instruction line — quiet, tracked, deliberate */
+body #hint {
+  position: fixed;
+  left: 50%;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  z-index: 2;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0 14px;
+  max-width: 92vw;
+  color: var(--hint);
+  font-size: clamp(11px, 1.7vw, 14px);
+  font-weight: 400;
+  letter-spacing: 0.09em;
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* an invitation to type — a thin blinking caret after the line */
+body #hint::after {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: 0.95em;
+  margin-left: 0.55em;
+  vertical-align: -0.12em;
+  background: var(--caret);
+  animation: hint-caret 1.4s ease-in-out infinite;
+}
+
+@keyframes hint-caret {
+  0%,
+  100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+body #hint.gone {
+  opacity: 0;
+}
+
+::selection {
+  background: rgba(154, 76, 216, 0.35);
+  color: #fff;
+}
